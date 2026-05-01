@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glean APAC SDR Intelligence Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --surface2: #f1f3f5;
+      --border: rgba(0,0,0,0.08);
+      --border2: rgba(0,0,0,0.14);
+      --text: #111827;
+      --text2: #6b7280;
+      --text3: #9ca3af;
+      --blue: #1a73e8;
+      --blue-light: #dbeafe;
+      --blue-text: #1e40af;
+      --green: #10b981;
+      --green-light: #d1fae5;
+      --green-text: #065f46;
+      --amber-light: #fef3c7;
+      --amber-text: #92400e;
+      --purple: #8b5cf6;
+      --radius: 10px;
+      --font: 'DM Mono', 'IBM Plex Mono', 'Courier New', monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1117;
+        --surface: #1c1f26;
+        --surface2: #252830;
+        --border: rgba(255,255,255,0.08);
+        --border2: rgba(255,255,255,0.14);
+        --text: #f3f4f6;
+        --text2: #9ca3af;
+        --text3: #6b7280;
+        --blue-light: #1e3a5f;
+        --blue-text: #93c5fd;
+        --green-light: #064e3b;
+        --green-text: #6ee7b7;
+        --amber-light: #451a03;
+        --amber-text: #fcd34d;
+      }
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0 0 40px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      background: var(--surface);
+      border-bottom: 0.5px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--blue);
+    }
+
+    .logo-text {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: var(--text);
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--green);
+      border: 0.5px solid var(--green);
+      border-radius: 99px;
+      padding: 4px 12px;
+    }
+
+    .pulse {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    .container { padding: 20px 24px; max-width: 1200px; margin: 0 auto; }
+
+    .territory-toggle {
+      display: flex;
+      gap: 0;
+      margin-bottom: 20px;
+    }
+
+    .t-btn {
+      font-size: 12px;
+      font-family: var(--font);
+      padding: 8px 22px;
+      border: 0.5px solid var(--border2);
+      background: transparent;
+      color: var(--text2);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .t-btn:first-child { border-radius: 6px 0 0 6px; }
+    .t-btn:last-child { border-radius: 0 6px 6px 0; }
+    .t-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .t-btn:not(.active):hover { background: var(--surface2); color: var(--text); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 700px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .grid2, .grid3 { grid-template-columns: 1fr !important; }
+    }
+
+    .metric {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      color: var(--text2);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .metric-val {
+      font-size: 28px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .metric-sub { font-size: 11px; color: var(--text2); margin-top: 6px; }
+    .up { color: var(--green); }
+    .down { color: #ef4444; }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .grid3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .card-title {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text2);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pipeline-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+
+    .pipeline-label {
+      font-size: 11px;
+      color: var(--text2);
+      width: 100px;
+      flex-shrink: 0;
+    }
+
+    .pipeline-bar-wrap {
+      flex: 1;
+      height: 7px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .pipeline-bar {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    .pipeline-count {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text);
+      width: 24px;
+      text-align: right;
+    }
+
+    .prospect-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+
+    .prospect-row:last-child { border-bottom: none; }
+    .p-name { font-size: 12px; font-weight: 500; color: var(--text); }
+    .p-co { font-size: 11px; color: var(--text2); }
+
+    .p-fit {
+      font-size: 10px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .fit-high { background: var(--green-light); color: var(--green-text); }
+    .fit-med { background: var(--amber-light); color: var(--amber-text); }
+    .p-status { font-size: 10px; color: var(--text3); margin-top: 2px; text-align: right; }
+
+    .seq-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .seq-step {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    .seq-done { background: var(--green-light); color: var(--green-text); }
+    .seq-active { background: var(--blue-light); color: var(--blue-text); border: 1.5px solid var(--blue); }
+    .seq-pending { background: var(--surface2); color: var(--text3); }
+
+    .seq-info { flex: 1; }
+    .seq-title { font-size: 12px; font-weight: 500; color: var(--text); }
+    .seq-detail { font-size: 11px; color: var(--text2); }
+    .seq-rate { font-size: 11px; font-weight: 500; color: var(--text2); white-space: nowrap; }
+
+    .icp-tag {
+      display: inline-block;
+      font-size: 10px;
+      padding: 4px 9px;
+      border-radius: 4px;
+      margin: 3px 2px;
+      background: var(--surface2);
+      color: var(--text2);
+      border: 0.5px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .icp-tag.active {
+      background: var(--blue-light);
+      color: var(--blue-text);
+      border-color: var(--blue);
+    }
+
+    .icp-count {
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--text2);
+    }
+
+    .glean-use {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--surface2);
+      margin-bottom: 7px;
+    }
+
+    .glean-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 5px;
+      background: var(--blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #fff;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .glean-label { font-size: 12px; color: var(--text); flex: 1; }
+    .glean-sub { font-size: 10px; color: var(--text2); }
+    .glean-tag { font-size: 10px; color: var(--text2); white-space: nowrap; }
+
+    .insight-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 9px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+
+    .insight-row:last-child { border-bottom: none; }
+    .insight-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+    .insight-text {
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .insight-badge {
+      display: inline-block;
+      font-size: 9px;
+      background: var(--amber-light);
+      color: var(--amber-text);
+      padding: 1px 6px;
+      border-radius: 3px;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+
+    .chart-legend {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 8px;
+      font-size: 10px;
+      color: var(--text2);
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    #clock { font-size: 11px; color: var(--text2); margin-right: 10px; }
+
+    .footer {
+      text-align: center;
+      font-size: 10px;
+      color: var(--text3);
+      padding: 24px;
+      letter-spacing: 0.06em;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <span class="logo-text">GLEAN · APAC SDR INTELLIGENCE</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="clock"></span>
+      <div class="live-badge"><div class="pulse"></div>LIVE</div>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <div class="territory-toggle">
+      <button class="t-btn active" onclick="setTerritory('all')">🌏 All APAC</button>
+      <button class="t-btn" onclick="setTerritory('japan')">🇯🇵 Japan</button>
+      <button class="t-btn" onclick="setTerritory('india')">🇮🇳 India</button>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-label">Active Prospects</div>
+        <div class="metric-val" id="m-prospects">147</div>
+        <div class="metric-sub"><span class="up">↑ 12</span> this week</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Meetings Booked</div>
+        <div class="metric-val" id="m-meetings">23</div>
+        <div class="metric-sub"><span class="up">↑ 4</span> vs last month</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Qualified Opps</div>
+        <div class="metric-val" id="m-opps">11</div>
+        <div class="metric-sub">$2.4M pipeline</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Reply Rate</div>
+        <div class="metric-val" id="m-reply">18%</div>
+        <div class="metric-sub"><span class="up">↑ 3pp</span> vs avg</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">Pipeline Stage Breakdown <span id="territory-flag">🌏</span></div>
+        <div id="pipeline-bars"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Outreach Performance — 6 Months</div>
+        <div class="chart-legend">
+          <span><span class="legend-dot" style="background:#3b82f6"></span>Emails Sent</span>
+          <span><span class="legend-dot" style="background:#8b5cf6"></span>Replies</span>
+          <span><span class="legend-dot" style="background:#10b981"></span>Meetings</span>
+        </div>
+        <div style="position:relative;height:160px;">
+          <canvas id="outreachChart" role="img" aria-label="6-month outreach performance chart showing emails sent, replies, and meetings booked">Monthly outreach: emails sent, replies, and meetings booked over 6 months.</canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">Hot Prospects — AI Fit Score</div>
+        <div id="prospects-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Active Outreach Cadence — Week 3</div>
+        <div id="cadence-list"></div>
+      </div>
+    </div>
+
+    <div class="grid3">
+      <div class="card">
+        <div class="card-title">ICP Signal Filter</div>
+        <div id="icp-tags"></div>
+        <div class="icp-count" id="icp-count">47 accounts match active filters</div>
+        <button onclick="alert('In the live version, this triggers an AI-generated outreach email for the top ICP match.')" style="margin-top:12px;width:100%;font-size:11px;padding:8px;border:0.5px solid var(--border2);background:transparent;color:var(--text);border-radius:6px;cursor:pointer;font-family:var(--font);">Generate outreach for top ICP →</button>
+      </div>
+      <div class="card">
+        <div class="card-title">Glean Use Cases by Buyer</div>
+        <div id="use-cases"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">AI-Powered Insights</div>
+        <div id="insights"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">BUILT BY GARIMA · GLEAN APAC SDR INTELLIGENCE · garima0901@gmail.com</div>
+
+  <script>
+    const DATA = {
+      all: {
+        prospects: 147, meetings: 23, opps: 11, reply: '18%', flag: '🌏',
+        pipeline: [
+          { l: 'Cold Outreach', v: 62, c: '#3b82f6' },
+          { l: 'Replied',       v: 34, c: '#8b5cf6' },
+          { l: 'Discovery',     v: 28, c: '#f59e0b' },
+          { l: 'Qualified',     v: 15, c: '#10b981' },
+          { l: 'AE Handed Off', v: 8,  c: '#6366f1' }
+        ]
+      },
+      japan: {
+        prospects: 89, meetings: 14, opps: 7, reply: '14%', flag: '🇯🇵',
+        pipeline: [
+          { l: 'Cold Outreach', v: 38, c: '#3b82f6' },
+          { l: 'Replied',       v: 18, c: '#8b5cf6' },
+          { l: 'Discovery',     v: 16, c: '#f59e0b' },
+          { l: 'Qualified',     v: 10, c: '#10b981' },
+          { l: 'AE Handed Off', v: 7,  c: '#6366f1' }
+        ]
+      },
+      india: {
+        prospects: 58, meetings: 9, opps: 4, reply: '24%', flag: '🇮🇳',
+        pipeline: [
+          { l: 'Cold Outreach', v: 24, c: '#3b82f6' },
+          { l: 'Replied',       v: 16, c: '#8b5cf6' },
+          { l: 'Discovery',     v: 12, c: '#f59e0b' },
+          { l: 'Qualified',     v: 5,  c: '#10b981' },
+          { l: 'AE Handed Off', v: 1,  c: '#6366f1' }
+        ]
+      }
+    };
+
+    let territory = 'all';
+
+    function setTerritory(t) {
+      territory = t;
+      document.querySelectorAll('.t-btn').forEach((b, i) => {
+        b.classList.toggle('active', ['all', 'japan', 'india'][i] === t);
+      });
+      render();
+    }
+
+    function render() {
+      const d = DATA[territory];
+      document.getElementById('m-prospects').textContent = d.prospects;
+      document.getElementById('m-meetings').textContent = d.meetings;
+      document.getElementById('m-opps').textContent = d.opps;
+      document.getElementById('m-reply').textContent = d.reply;
+      document.getElementById('territory-flag').textContent = d.flag;
+
+      const max = Math.max(...d.pipeline.map(p => p.v));
+      document.getElementById('pipeline-bars').innerHTML = d.pipeline.map(p => `
+        <div class="pipeline-row">
+          <div class="pipeline-label">${p.l}</div>
+          <div class="pipeline-bar-wrap">
+            <div class="pipeline-bar" style="width:${Math.round(p.v / max * 100)}%;background:${p.c}"></div>
+          </div>
+          <div class="pipeline-count">${p.v}</div>
+        </div>
+      `).join('');
+    }
+
+    // Prospects
+    const prospects = [
+      { name: 'Kenji Watanabe',  co: 'Nippon Steel · Head of IT',      fit: 'High', fc: 'fit-high', status: 'Replied D2 · Book call' },
+      { name: 'Priya Sharma',    co: 'Infosys · VP Engineering',        fit: 'High', fc: 'fit-high', status: 'Discovery booked' },
+      { name: 'Taro Yamamoto',   co: 'SoftBank · Dir. Digital',         fit: 'Med',  fc: 'fit-med',  status: 'Sent D3 email' },
+      { name: 'Ananya Roy',      co: 'HDFC Bank · CTO Office',          fit: 'High', fc: 'fit-high', status: 'Intro call done' },
+      { name: 'Hiroshi Mori',    co: 'Honda Motor · Knowledge Lead',    fit: 'Med',  fc: 'fit-med',  status: 'LinkedIn DM sent' },
+    ];
+    document.getElementById('prospects-list').innerHTML = prospects.map(p => `
+      <div class="prospect-row">
+        <div>
+          <div class="p-name">${p.name}</div>
+          <div class="p-co">${p.co}</div>
+        </div>
+        <div style="text-align:right">
+          <span class="p-fit ${p.fc}">${p.fit} fit</span>
+          <div class="p-status">${p.status}</div>
+        </div>
+      </div>
+    `).join('');
+
+    // Cadence
+    const cadence = [
+      { step: 1, title: 'LinkedIn connection',   detail: 'Personalized note w/ Glean use case',           rate: '62% accept', cls: 'seq-done' },
+      { step: 2, title: 'Email #1 — Value hook', detail: 'Knowledge silos cost 2.5h/employee/day',        rate: '31% open',   cls: 'seq-done' },
+      { step: 3, title: 'Email #2 — Proof',      detail: 'Similar JP co saved 4h/week per engineer',      rate: '18% reply',  cls: 'seq-active' },
+      { step: 4, title: 'Phone call',            detail: 'Morning JST, reference email context',          rate: '—',          cls: 'seq-pending' },
+      { step: 5, title: 'Break-up email',        detail: 'Last touch, keep door open',                    rate: '—',          cls: 'seq-pending' },
+    ];
+    document.getElementById('cadence-list').innerHTML = cadence.map(c => `
+      <div class="seq-row">
+        <div class="seq-step ${c.cls}">${c.step}</div>
+        <div class="seq-info">
+          <div class="seq-title">${c.title}</div>
+          <div class="seq-detail">${c.detail}</div>
+        </div>
+        <div class="seq-rate">${c.rate}</div>
+      </div>
+    `).join('');
+
+    // ICP tags
+    const icpTags = ['1000–5000 emp', '5000+ emp', 'SaaS', 'Financial Services', 'Manufacturing', 'Automotive', 'IT / Infra', 'Knowledge work', 'Japan HQ', 'India HQ'];
+    const activeIcp = new Set([0, 2, 3, 5]);
+    function renderIcp() {
+      document.getElementById('icp-tags').innerHTML = icpTags.map((t, i) =>
+        `<span class="icp-tag${activeIcp.has(i) ? ' active' : ''}" onclick="toggleIcp(${i})">${t}</span>`
+      ).join('');
+      document.getElementById('icp-count').textContent = `${activeIcp.size * 11 + 3} accounts match active filters`;
+    }
+    function toggleIcp(i) {
+      activeIcp.has(i) ? activeIcp.delete(i) : activeIcp.add(i);
+      renderIcp();
+    }
+    renderIcp();
+
+    // Use cases
+    const useCases = [
+      { buyer: 'Head of IT',      label: 'Enterprise knowledge search', tag: '#1 use case' },
+      { buyer: 'VP Engineering',  label: 'Code & docs discovery',       tag: 'High resonance' },
+      { buyer: 'HR / People Ops', label: 'Onboarding acceleration',     tag: 'Fast payback' },
+      { buyer: 'CTO',             label: 'AI agents for workflows',      tag: 'Strategic angle' },
+    ];
+    document.getElementById('use-cases').innerHTML = useCases.map(u => `
+      <div class="glean-use">
+        <div class="glean-icon">G</div>
+        <div>
+          <div class="glean-label">${u.buyer}</div>
+          <div class="glean-sub">${u.label}</div>
+        </div>
+        <div class="glean-tag">${u.tag}</div>
+      </div>
+    `).join('');
+
+    // Insights
+    const insights = [
+      { icon: '⚡', text: 'Nippon Steel replied within 4h of D3 email — highest intent signal this month.', tag: 'HOT' },
+      { icon: '📊', text: 'Japan accounts reply 2.3x more to LinkedIn DMs vs cold email. Shift channel mix.', tag: 'TREND' },
+      { icon: '🎯', text: 'Manufacturing ICP converts at 2x vs SaaS in Japan — prioritize in outreach.', tag: 'INSIGHT' },
+    ];
+    document.getElementById('insights').innerHTML = insights.map(i => `
+      <div class="insight-row">
+        <div class="insight-icon">${i.icon}</div>
+        <div class="insight-text">${i.text}<span class="insight-badge">${i.tag}</span></div>
+      </div>
+    `).join('');
+
+    // Chart
+    const ctx = document.getElementById('outreachChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr'],
+        datasets: [
+          { label: 'Emails Sent', data: [210, 185, 240, 268, 312, 290], backgroundColor: 'rgba(59,130,246,0.25)', borderColor: '#3b82f6', borderWidth: 1.5, borderRadius: 3 },
+          { label: 'Replies',     data: [28,  22,  38,  46,  54,  52],  backgroundColor: 'rgba(139,92,246,0.25)',  borderColor: '#8b5cf6', borderWidth: 1.5, borderRadius: 3 },
+          { label: 'Meetings',    data: [6,   5,   8,   11,  14,  13],  backgroundColor: 'rgba(16,185,129,0.25)', borderColor: '#10b981', borderWidth: 1.5, borderRadius: 3 },
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { font: { size: 10 }, color: '#9ca3af' }, grid: { display: false } },
+          y: { ticks: { font: { size: 10 }, color: '#9ca3af' }, grid: { color: 'rgba(128,128,128,0.1)' } }
+        }
+      }
+    });
+
+    // Clock (JST)
+    function tick() {
+      const jst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Tokyo' }));
+      const h = jst.getHours().toString().padStart(2, '0');
+      const m = jst.getMinutes().toString().padStart(2, '0');
+      document.getElementById('clock').textContent = `JST ${h}:${m}`;
+    }
+    tick();
+    setInterval(tick, 30000);
+
+    render();
+  </script>
+</body>
+</html>
